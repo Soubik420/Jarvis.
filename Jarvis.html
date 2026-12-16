@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS AI</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#020711">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle,#102c49,#020711 75%);color:#55d9ff;font-family:Arial,sans-serif;text-align:center;min-height:100vh;padding-bottom:30px}
+header{padding:24px 10px 5px;letter-spacing:5px;font-size:25px;text-shadow:0 0 15px #00cfff}
+.sub{font-size:11px;letter-spacing:4px;color:#91c9e8}
+.status{margin:20px;color:#8beaff;font-size:13px;min-height:18px}
+.core{width:200px;height:200px;border:2px solid #22caff;border-radius:50%;margin:20px auto;display:flex;align-items:center;justify-content:center;box-shadow:0 0 15px #00bfff,inset 0 0 25px #008cff;animation:glow 2s infinite alternate;position:relative;cursor:pointer}
+.core:before,.core:after{content:"";position:absolute;border:1px solid #00bfff;border-radius:50%}
+.core:before{inset:12px}
+.core:after{inset:27px;border-style:dashed;animation:spin 12s linear infinite}
+.core.live{border-color:#7dffb0;box-shadow:0 0 35px #3dff95,inset 0 0 25px #0a8a50}
+.core.live:after{animation-duration:3s}
+.inner{font-size:22px;font-weight:bold;text-shadow:0 0 15px #00cfff}
+@keyframes glow{from{box-shadow:0 0 10px #00aaff}to{box-shadow:0 0 35px #00cfff}}
+@keyframes spin{to{transform:rotate(360deg)}}
+button,select,input,textarea{background:#071d32;color:#60dcff;border:1px solid #13bfff;border-radius:9px;padding:12px;margin:5px;font-size:14px;font-family:inherit}
+button:active{background:#0c3a5e}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#listen{width:75%;font-size:16px}
+.panel{margin:16px 14px;border:1px solid #087eae;border-radius:12px;padding:14px;background:#061526}
+.panel h3{margin:0 0 8px;font-size:14px;letter-spacing:3px}
+#reply{color:#fff;min-height:35px}
+#heard{color:#91c9e8;font-size:12px;margin-top:6px;min-height:16px}
+small{color:#73bfe3}
+.row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+input[type=text],textarea{width:92%;text-align:left}
+textarea{height:80px}
+details summary{cursor:pointer;letter-spacing:3px;font-size:14px}
+.help{text-align:left;font-size:12px;color:#91c9e8;line-height:1.7}
+@media (prefers-reduced-motion:reduce){.core,.core:after{animation:none}}
+</style>
+</head>
+<body>
+
+<header>J.A.R.V.I.S</header>
+<div class="sub">JUST A RATHER VERY INTELLIGENT SYSTEM</div>
+<div class="status" id="status">SYSTEM ONLINE</div>
+
+<div class="core" id="core" onclick="listenOnce()"><div class="inner">JARVIS<br><small>AI CORE</small></div></div>
+
+<button id="listen" onclick="listenOnce()">🎙 ACTIVATE JARVIS</button>
+<div class="row">
+  <select id="language" onchange="saveSettings()">
+    <option value="en-IN">English</option>
+    <option value="hi-IN">Hindi</option>
+    <option value="bn-IN">Bengali</option>
+  </select>
+  <button id="wakeBtn" onclick="toggleWake()">👂 ALWAYS LISTEN: OFF</button>
+</div>
+
+<div class="panel">
+  <h3>JARVIS RESPONSE</h3>
+  <div id="reply">Welcome back, sir. Systems are ready.</div>
+  <div id="heard"></div>
+  <div class="row"><input type="text" id="typed" placeholder="Or type a command…" onkeydown="if(event.key==='Enter')sendTyped()"><button onclick="sendTyped()">SEND</button></div>
+</div>
+
+<div class="panel">
+  <h3>QUICK COMMANDS</h3>
+  <button onclick="command('open youtube')">YouTube</button>
+  <button onclick="command('open whatsapp')">WhatsApp</button>
+  <button onclick="command('open maps')">Maps</button>
+  <button onclick="command('what time is it')">Time</button>
+  <button onclick="command('battery')">Battery</button>
+  <button onclick="command('flashlight')">Torch</button>
+  <button onclick="command('weather')">Weather</button>
+  <button onclick="command('google assistant')">Assistant</button>
+</div>
+
+<div class="panel">
+  <h3>DEVICE CONTROL</h3>
+  <button onclick="device('ON')">LIGHT ON</button>
+  <button onclick="device('OFF')">LIGHT OFF</button><br>
+  <small id="deviceStatus">ESP32: NOT CONNECTED</small>
+</div>
+
+<div class="panel">
+  <details>
+    <summary>SETTINGS</summary>
+    <p class="help">ESP32 address, e.g. http://192.168.1.50</p>
+    <input type="text" id="esp" placeholder="http://192.168.1.50" onchange="saveSettings()">
+    <p class="help">Contacts (one per line, name=number)</p>
+    <textarea id="contacts" placeholder="mom=+919876543210&#10;rahul=9123456789" onchange="saveSettings()"></textarea>
+    <p class="help">AI brain: Gemini API key (free at aistudio.google.com)</p>
+    <input type="password" id="gem" placeholder="Paste Gemini API key" onchange="saveSettings()">
+    <input type="text" id="model" placeholder="Model (default: gemini-flash-latest)" onchange="saveSettings()">
+    <p class="help">MacroDroid device ID (from a Webhook trigger URL)</p>
+    <input type="text" id="md" placeholder="e.g. 3f2a9c10-xxxx-xxxx" onchange="saveSettings()">
+    <p class="help">Extra phone commands (spoken phrase=webhook identifier)</p>
+    <textarea id="macros" placeholder="open vpn=vpn_on&#10;night mode=night" onchange="saveSettings()"></textarea>
+  </details>
+</div>
+
+<div class="panel">
+  <details>
+    <summary>WHAT YOU CAN SAY</summary>
+    <div class="help">
+      Say “Jarvis” first when Always Listen is on.<br>
+      • open youtube / whatsapp / instagram / telegram / spotify / maps / gmail / chrome / camera / settings<br>
+      • call mom / call 9876543210 · message mom hello<br>
+      • play &lt;song&gt; · search &lt;anything&gt; · navigate to &lt;place&gt;<br>
+      • what time / date · weather · battery · where am I<br>
+      • flashlight on / off · vibrate · timer 5 minutes · alarm 7:30<br>
+      • wifi settings · bluetooth settings · google assistant<br>
+      • light on / light off (ESP32)<br>
+      • wifi on/off · bluetooth on/off · mute phone · volume up/down · brightness up/down · do not disturb on/off (via MacroDroid)<br>
+      • ask anything: “who is…”, “explain…”, “how do I…” (needs Gemini key) · reset chat
+    </div>
+  </details>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const statusBox=$("status"), reply=$("reply"), core=$("core");
+const isAndroid=/Android/i.test(navigator.userAgent);
+let rec=null, wake=false, listening=false, awaitingCommand=0, torchStream=null, voices=[];
+
+/* ---------- settings ---------- */
+function saveSettings(){
+  try{localStorage.setItem("jarvis",JSON.stringify({lang:$("language").value,esp:$("esp").value.trim(),contacts:$("contacts").value,gem:$("gem").value.trim(),model:$("model").value.trim(),md:$("md").value.trim(),macros:$("macros").value}))}catch(e){}
+}
+function loadSettings(){
+  try{
+    const s=JSON.parse(localStorage.getItem("jarvis")||"{}");
+    if(s.lang)$("language").value=s.lang;
+    if(s.esp)$("esp").value=s.esp;
+    if(s.contacts)$("contacts").value=s.contacts;
+    if(s.gem)$("gem").value=s.gem;
+    if(s.model)$("model").value=s.model;
+    if(s.md)$("md").value=s.md;
+    if(s.macros)$("macros").value=s.macros;
+  }catch(e){}
+}
+function getContacts(){
+  const map={};
+  $("contacts").value.split("\n").forEach(l=>{const [n,v]=l.split("=");if(n&&v)map[n.trim().toLowerCase()]=v.trim()});
+  return map;
+}
+loadSettings();
+
+/* ---------- speech output ---------- */
+function loadVoices(){voices=speechSynthesis.getVoices()}
+if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+function speak(text){
+  reply.innerText=text;
+  if(!("speechSynthesis" in window))return;
+  const u=new SpeechSynthesisUtterance(text);
+  const lang=$("language").value;
+  u.lang=lang;
+  const v=voices.find(v=>v.lang===lang)||voices.find(v=>v.lang.startsWith(lang.slice(0,2)));
+  if(v)u.voice=v;
+  u.rate=1;u.pitch=0.9;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+/* ---------- speech input ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+function setStatus(t,live){statusBox.innerText=t;core.classList.toggle("live",!!live)}
+
+const errorText={
+  "not-allowed":"Microphone is blocked. Allow the mic for this page in your browser site settings.",
+  "service-not-allowed":"Speech service is blocked. Open this page over https or localhost, not as a local file.",
+  "network":"Speech recognition needs an internet connection.",
+  "no-speech":"I did not hear anything. Tap and try again.",
+  "audio-capture":"No microphone was found.",
+  "language-not-supported":"This language is not supported by your browser.",
+  "aborted":""
+};
+
+async function micReady(){
+  if(location.protocol==="file:"){
+    speak("Voice does not work when the page is opened as a file. Host it on https, or run it from localhost.");
+    return false;
+  }
+  if(!window.isSecureContext){
+    speak("Voice needs a secure page. Open this over https or localhost.");
+    return false;
+  }
+  if(!SR){
+    speak("This browser has no speech recognition. Please use Chrome.");
+    return false;
+  }
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:true});
+    s.getTracks().forEach(t=>t.stop());
+  }catch(e){
+    speak(errorText["not-allowed"]);
+    return false;
+  }
+  return true;
+}
+
+async function startRec(continuous){
+  if(listening)return;
+  if(!(await micReady())){wake=false;updateWakeBtn();return}
+  rec=new SR();
+  rec.lang=$("language").value;
+  rec.interimResults=false;
+  rec.continuous=continuous;
+  rec.maxAlternatives=1;
+  listening=true;
+  setStatus(continuous?"WAITING FOR “JARVIS”…":"LISTENING…",true);
+
+  rec.onresult=e=>{
+    const r=e.results[e.results.length-1];
+    handleSpeech(r[0].transcript.toLowerCase().trim());
+  };
+  rec.onerror=e=>{
+    const msg=errorText[e.error];
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"||e.error==="audio-capture"){wake=false;updateWakeBtn()}
+    if(msg)speak(msg);
+    setStatus("VOICE ERROR: "+e.error.toUpperCase(),false);
+  };
+  rec.onend=()=>{
+    listening=false;
+    if(wake){setTimeout(()=>startRec(true),400)}
+    else if(statusBox.innerText.startsWith("LISTENING"))setStatus("SYSTEM ONLINE",false);
+    else if(!statusBox.innerText.startsWith("VOICE ERROR"))setStatus("SYSTEM ONLINE",false);
+  };
+  try{rec.start()}catch(e){listening=false}
+}
+function listenOnce(){
+  if(wake){toggleWake();}
+  speechSynthesis.cancel();
+  startRec(false);
+}
+function toggleWake(){
+  wake=!wake;
+  updateWakeBtn();
+  if(wake){speak("Always listen enabled. Say Jarvis, then your command.");setTimeout(()=>startRec(true),1500)}
+  else{try{rec&&rec.stop()}catch(e){}setStatus("SYSTEM ONLINE",false)}
+}
+function updateWakeBtn(){$("wakeBtn").innerText="👂 ALWAYS LISTEN: "+(wake?"ON":"OFF")}
+
+function handleSpeech(text){
+  $("heard").innerText="Heard: “"+text+"”";
+  if(!wake){command(text);return}
+  const i=text.search(/jarvis|जार्विस|जारविस|জার্ভিস/);
+  if(i>=0){
+    const rest=text.slice(i).replace(/jarvis|जार्विस|जारविस|জার্ভিস/,"").trim();
+    if(rest)command(rest);
+    else{speak("Yes, sir?");awaitingCommand=Date.now()}
+  }else if(Date.now()-awaitingCommand<8000){
+    awaitingCommand=0;command(text);
+  }
+}
+function sendTyped(){const v=$("typed").value.trim();if(v){$("typed").value="";command(v.toLowerCase())}}
+
+/* ---------- helpers for phone control ---------- */
+const APPS={
+  youtube:{pkg:"com.google.android.youtube",url:"https://www.youtube.com"},
+  whatsapp:{pkg:"com.whatsapp",url:"https://web.whatsapp.com"},
+  instagram:{pkg:"com.instagram.android",url:"https://www.instagram.com"},
+  facebook:{pkg:"com.facebook.katana",url:"https://www.facebook.com"},
+  telegram:{pkg:"org.telegram.messenger",url:"https://web.telegram.org"},
+  spotify:{pkg:"com.spotify.music",url:"https://open.spotify.com"},
+  maps:{pkg:"com.google.android.apps.maps",url:"https://maps.google.com"},
+  gmail:{pkg:"com.google.android.gm",url:"https://mail.google.com"},
+  chrome:{pkg:"com.android.chrome",url:"https://www.google.com"},
+  google:{pkg:"com.google.android.googlequicksearchbox",url:"https://www.google.com"},
+  twitter:{pkg:"com.twitter.android",url:"https://x.com"},
+  netflix:{pkg:"com.netflix.mediaclient",url:"https://www.netflix.com"}
+};
+function go(url){ if(isAndroid||/iPhone|iPad/.test(navigator.userAgent)) location.href=url; else window.open(url,"_blank") }
+function androidIntent(action,extras){
+  const url="intent:#Intent;action="+action+";"+(extras||"")+"end";
+  if(isAndroid){location.href=url;return true}
+  speak("That action works only on an Android phone.");return false;
+}
+function openApp(name){
+  const a=APPS[name];
+  if(isAndroid){
+    const host=a.url.replace("https://","");
+    location.href="intent://"+host+"/#Intent;scheme=https;package="+a.pkg+
+      ";S.browser_fallback_url="+encodeURIComponent(a.url)+";end";
+  }else window.open(a.url,"_blank");
+}
+function toNumber(s){return (s||"").replace(/[^\d+]/g,"")}
+function findContact(name){
+  const c=getContacts();name=name.trim().toLowerCase();
+  if(c[name])return c[name];
+  const k=Object.keys(c).find(k=>name.includes(k)||k.includes(name));
+  return k?c[k]:toNumber(name);
+}
+async function torch(on){
+  try{
+    if(!on){if(torchStream){torchStream.getTracks().forEach(t=>t.stop());torchStream=null}speak("Flashlight off.");return}
+    torchStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    const track=torchStream.getVideoTracks()[0];
+    await track.applyConstraints({advanced:[{torch:true}]});
+    speak("Flashlight on, sir.");
+  }catch(e){speak("I could not control the flashlight on this device.")}
+}
+function getPosition(){
+  return new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:10000}));
+}
+const WCODE={0:"clear sky",1:"mostly clear",2:"partly cloudy",3:"overcast",45:"foggy",48:"foggy",51:"light drizzle",53:"drizzle",55:"heavy drizzle",61:"light rain",63:"rain",65:"heavy rain",71:"light snow",73:"snow",75:"heavy snow",80:"rain showers",81:"rain showers",82:"heavy showers",95:"thunderstorm",96:"thunderstorm",99:"thunderstorm"};
+async function weather(){
+  try{
+    speak("Checking the weather.");
+    const p=await getPosition();
+    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude="+p.coords.latitude+"&longitude="+p.coords.longitude+"&current=temperature_2m,weather_code");
+    const d=(await r.json()).current;
+    speak("It is "+Math.round(d.temperature_2m)+" degrees Celsius with "+(WCODE[d.weather_code]||"mixed weather")+".");
+  }catch(e){speak("I could not get the weather. Check location permission and internet.")}
+}
+async function battery(){
+  if(!navigator.getBattery){speak("Battery information is not available in this browser.");return}
+  const b=await navigator.getBattery();
+  speak("Battery is at "+Math.round(b.level*100)+" percent"+(b.charging?" and charging.":"."));
+}
+async function whereAmI(){
+  try{
+    const p=await getPosition();
+    speak("Opening your location on the map.");
+    go("https://www.google.com/maps?q="+p.coords.latitude+","+p.coords.longitude);
+  }catch(e){speak("I could not get your location. Allow location access.")}
+}
+function setTimer(text){
+  const m=text.match(/(\d+)\s*(second|sec|minute|min|hour)/);
+  if(!m){speak("Tell me how long, for example timer 5 minutes.");return}
+  const n=+m[1], u=m[2];
+  const ms=n*(u.startsWith("h")?3600000:u.startsWith("m")?60000:1000);
+  speak("Timer set for "+n+" "+u+(n>1?"s":"")+".");
+  setTimeout(()=>{if(navigator.vibrate)navigator.vibrate([400,200,400]);speak("Sir, your timer is finished.")},ms);
+}
+function setAlarm(text){
+  const m=text.match(/(\d{1,2})(?::|\s)?(\d{2})?\s*(am|pm|a\.m\.|p\.m\.)?/);
+  if(!m){speak("Tell me the time, for example alarm 7:30.");return}
+  let h=+m[1],min=+(m[2]||0);
+  const ap=(m[3]||"").replace(/\./g,"");
+  if(ap==="pm"&&h<12)h+=12;
+  if(ap==="am"&&h===12)h=0;
+  if(androidIntent("android.intent.action.SET_ALARM","i.android.intent.extra.alarm.HOUR="+h+";i.android.intent.extra.alarm.MINUTES="+min+";B.android.intent.extra.alarm.SKIP_UI=true;"))
+    speak("Alarm set for "+h+":"+String(min).padStart(2,"0")+".");
+}
+
+/* ---------- Hindi / Bengali keywords mapped to English ---------- */
+const ALIAS=[
+  [/यूट्यूब|ইউটিউব/g,"youtube"],[/गूगल|গুগল/g,"google"],[/व्हाट्सएप|व्हाट्सऐप|হোয়াটসঅ্যাপ/g,"whatsapp"],
+  [/समय|কটা বাজে|সময়/g,"time"],[/खोलो|खोल दो|खोलिए|খোলো/g,"open"],[/नमस्ते|हैलो|হ্যালো/g,"hello"],
+  [/बैटरी|ব্যাটারি/g,"battery"],[/मौसम|আবহাওয়া/g,"weather"],[/टॉर्च|টর্চ/g,"flashlight"],
+  [/कॉल करो|फोन करो|কল করো/g,"call"],[/गाना चलाओ|গান চালাও/g,"play"]
+];
+
+/* ---------- command router ---------- */
+function command(raw){
+  let t=raw.toLowerCase().trim();
+  ALIAS.forEach(([re,w])=>t=t.replace(re,w));
+  t=t.replace(/^(hey |ok |okay )?jarvis[, ]*/,"").trim();
+  let m;
+
+  if(/^(hello|hi|hey)\b/.test(t)) return speak("Hello sir. JARVIS is online. How can I help you?");
+  if(/who are you|your name/.test(t)) return speak("I am JARVIS, your personal assistant.");
+  if(/thank/.test(t)) return speak("Always a pleasure, sir.");
+
+  if(/^(ask|tell me|explain|what is|what are|who is|who was|why|how)\b/.test(t)) return askAI(t.replace(/^ask\s+/,""));
+  if(/^forget (this|everything)|reset chat/.test(t)){chat=[];return speak("Memory cleared, sir.")}
+
+  if(/google assistant|ok google|ask assistant|^assistant$/.test(t)){
+    speak("Opening Google Assistant.");
+    return isAndroid?androidIntent("android.intent.action.VOICE_COMMAND"):go("https://assistant.google.com");
+  }
+
+  if((m=t.match(/^(?:call|phone|dial)\s+(.+)/))){
+    const n=findContact(m[1]);
+    if(!n)return speak("I do not have a number for "+m[1]+". Add it in settings.");
+    speak("Calling "+m[1]+".");return go("tel:"+toNumber(n));
+  }
+  if((m=t.match(/^(?:message|text|sms)\s+(\S+)\s+(.+)/))){
+    const n=findContact(m[1]);
+    if(!n)return speak("I do not have a number for "+m[1]+". Add it in settings.");
+    speak("Opening message to "+m[1]+".");return go("sms:"+toNumber(n)+"?body="+encodeURIComponent(m[2]));
+  }
+  if((m=t.match(/^(?:whatsapp)\s+(\S+)\s+(.+)/))){
+    const n=toNumber(findContact(m[1])).replace("+","");
+    if(!n)return speak("I do not have a number for "+m[1]+".");
+    speak("Opening WhatsApp chat.");return go("https://wa.me/"+n+"?text="+encodeURIComponent(m[2]));
+  }
+
+  if((m=t.match(/^(?:play|song)\s+(.+)/))){
+    speak("Playing "+m[1]+" on YouTube.");
+    return go("https://www.youtube.com/results?search_query="+encodeURIComponent(m[1]));
+  }
+  if((m=t.match(/^(?:navigate to|directions to|take me to|route to)\s+(.+)/))){
+    speak("Starting navigation to "+m[1]+".");
+    return go("https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(m[1]));
+  }
+  if((m=t.match(/^(?:search|google|look up|find)(?: for)?\s+(.+)/))&&t!=="google"){
+    speak("Searching for "+m[1]+".");
+    return go("https://www.google.com/search?q="+encodeURIComponent(m[1]));
+  }
+
+  if(Object.keys(macroMap()).some(k=>t.includes(k))) return runMacro(t);
+  if(/camera|take (a )?photo|selfie/.test(t)){speak("Opening camera.");return androidIntent("android.media.action.STILL_IMAGE_CAMERA")}
+  if(/wifi|wi-fi/.test(t)){speak("Opening Wi-Fi settings.");return androidIntent("android.settings.WIFI_SETTINGS")}
+  if(/bluetooth/.test(t)){speak("Opening Bluetooth settings.");return androidIntent("android.settings.BLUETOOTH_SETTINGS")}
+  if(/settings/.test(t)){speak("Opening settings.");return androidIntent("android.settings.SETTINGS")}
+
+  if(/flash ?light|torch/.test(t)) return torch(!/off|बंद/.test(t));
+  if(/vibrate/.test(t)){if(navigator.vibrate)navigator.vibrate(500);return speak("Vibrating.")}
+  if(/timer/.test(t)) return setTimer(t);
+  if(/alarm/.test(t)) return setAlarm(t);
+  if(/battery/.test(t)) return battery();
+  if(/weather/.test(t)) return weather();
+  if(/where am i|my location/.test(t)) return whereAmI();
+  if(/\btime\b/.test(t)) return speak("The time is "+new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
+  if(/\bdate\b|today|what day/.test(t)) return speak("Today is "+new Date().toLocaleDateString([], {weekday:"long",day:"numeric",month:"long",year:"numeric"}));
+  if(/joke/.test(t)) return speak("Why do programmers prefer dark mode? Because light attracts bugs.");
+
+  if(/light|lamp|बत्ती|लाइट/.test(t)&&/\bon\b|चालू/.test(t)) return device("ON");
+  if(/light|lamp|बत्ती|लाइट/.test(t)&&/\boff\b|बंद/.test(t)) return device("OFF");
+
+  if(/^open\b|^launch\b|^start\b/.test(t)){
+    const name=Object.keys(APPS).find(k=>t.includes(k));
+    if(name){speak("Opening "+name+", sir.");return openApp(name)}
+    const q=t.replace(/^(open|launch|start)\s+/,"");
+    speak("Opening "+q+".");
+    return go("https://www.google.com/search?q="+encodeURIComponent(q));
+  }
+  const direct=Object.keys(APPS).find(k=>t===k);
+  if(direct){speak("Opening "+direct+", sir.");return openApp(direct)}
+
+  if($("gem").value.trim()) return askAI(t);
+  speak("Let me search that for you.");
+  go("https://www.google.com/search?q="+encodeURIComponent(t));
+}
+
+/* ---------- MacroDroid phone control ---------- */
+const DEFAULT_MACROS={
+  "wifi on":"wifi_on","wifi off":"wifi_off",
+  "bluetooth on":"bt_on","bluetooth off":"bt_off",
+  "mute phone":"mute","unmute phone":"unmute",
+  "volume up":"volume_up","volume down":"volume_down",
+  "brightness up":"brightness_up","brightness down":"brightness_down",
+  "do not disturb on":"dnd_on","do not disturb off":"dnd_off",
+  "lock phone":"lock","airplane mode on":"airplane_on","airplane mode off":"airplane_off"
+};
+function macroMap(){
+  const m={...DEFAULT_MACROS};
+  $("macros").value.split("\n").forEach(l=>{const [k,v]=l.split("=");if(k&&v)m[k.trim().toLowerCase()]=v.trim()});
+  return m;
+}
+async function runMacro(t){
+  const map=macroMap();
+  const phrase=Object.keys(map).filter(k=>t.includes(k)).sort((a,b)=>b.length-a.length)[0];
+  if(!phrase)return false;
+  const id=$("md").value.trim();
+  if(!id){speak("Add your MacroDroid device ID in settings first.");return true}
+  try{
+    await fetch("https://trigger.macrodroid.com/"+encodeURIComponent(id)+"/"+encodeURIComponent(map[phrase]),{mode:"no-cors"});
+    speak("Done, sir.");
+  }catch(e){speak("I could not reach MacroDroid. Check your internet.")}
+  return true;
+}
+
+/* ---------- AI brain (Gemini) ---------- */
+let chat=[];
+async function askAI(q){
+  const key=$("gem").value.trim();
+  if(!key){speak("Add a Gemini API key in settings so I can answer questions.");return}
+  chat.push({role:"user",parts:[{text:q}]});
+  chat=chat.slice(-12);
+  setStatus("THINKING…",true);
+  try{
+    const model=$("model").value.trim()||"gemini-flash-latest";
+    const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        systemInstruction:{parts:[{text:"You are JARVIS, a polite, witty voice assistant on the user's phone. Address the user as sir. Answer in at most three short sentences, in plain text with no markdown or lists. Reply in the same language the user speaks."}]},
+        contents:chat
+      })
+    });
+    const d=await r.json();
+    if(d.error)throw new Error(d.error.message||"request failed");
+    const a=(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts||[]).map(p=>p.text||"").join("").trim();
+    if(!a)throw new Error("empty answer");
+    chat.push({role:"model",parts:[{text:a}]});
+    setStatus(wake?"WAITING FOR “JARVIS”…":"SYSTEM ONLINE",wake);
+    speak(a.replace(/[*#`_]/g,""));
+  }catch(e){
+    chat.pop();
+    setStatus("SYSTEM ONLINE",false);
+    speak("The AI service failed: "+String(e.message).slice(0,100));
+  }
+}
+
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+
+/* ---------- auto-start when opened from Google Assistant / home screen ---------- */
+window.addEventListener("load",()=>{
+  const fromApp=window.matchMedia("(display-mode: standalone)").matches||location.hash==="#auto";
+  if(!fromApp)return;
+  setTimeout(()=>{
+    speak("Jarvis activated. Listening, sir.");
+    setTimeout(()=>startRec(false),1800);
+  },600);
+});
+
+/* ---------- ESP32 ---------- */
+async function device(state){
+  const esp32=$("esp").value.trim().replace(/\/$/,"");
+  if(!esp32){speak("ESP32 connection is not configured yet. Add its address in settings.");return}
+  try{
+    await fetch(esp32+"/light/"+state,{mode:"no-cors"});
+    $("deviceStatus").innerText="ESP32: CONNECTED";
+    speak("Light "+state.toLowerCase()+", sir.");
+  }catch(e){
+    $("deviceStatus").innerText="ESP32: NOT CONNECTED";
+    speak("Device connection failed. Make sure the phone and ESP32 are on the same Wi-Fi.");
+  }
+}
+</script>
+</body>
+</html>
